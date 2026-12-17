@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Users dari JSON API</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #f4f6fb; color: #1f2937; }
+
+  /* Header biru */
+  header { background: #1d4ed8; color: #fff; padding: 18px 24px; }
+  header h1 { margin: 0; font-size: 20px; letter-spacing: .5px; }
+  header p { margin: 4px 0 0; font-size: 13px; opacity: .85; }
+
+  main { max-width: 1100px; margin: 20px auto; padding: 0 16px; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+  .toolbar .info { margin-left: auto; font-size: 13px; color: #6b7280; }
+
+  .btn { border: 0; border-radius: 5px; padding: 9px 16px; font-size: 13px; font-weight: bold; cursor: pointer; }
+  .btn-primary { background: #1d4ed8; color: #fff; }
+  .btn-primary:hover { background: #1e40af; }
+  .btn-muted { background: #e5e7eb; color: #374151; }
+  .btn-muted:hover { background: #d1d5db; }
+  .btn-edit { background: #f59e0b; color: #fff; }
+  .btn-edit:hover { background: #d97706; }
+  .btn-delete { background: #dc2626; color: #fff; }
+  .btn-delete:hover { background: #b91c1c; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  .message { padding: 10px 14px; border-radius: 5px; font-size: 13px; margin: 0 0 12px; }
+  .message.loading { background: #e0e7ff; color: #3730a3; }
+  .message.error   { background: #fee2e2; color: #991b1b; }
+  .message.success { background: #dcfce7; color: #166534; }
+
+  /* Tabel */
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 6px; overflow: hidden;
+          box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  thead th { background: #1d4ed8; color: #fff; font-size: 12px; letter-spacing: .6px;
+             text-align: left; padding: 12px 14px; }
+  tbody td { padding: 11px 14px; font-size: 13px; border-bottom: 1px solid #eef1f6; vertical-align: top; }
+  tbody tr:nth-child(even) { background: #f8fafc; }   /* baris belang */
+  tbody tr:hover { background: #e0e7ff; }             /* hover */
+  td.address { max-width: 340px; color: #4b5563; }
+  td.actions { white-space: nowrap; }
+  td.actions .btn { padding: 6px 10px; margin-right: 4px; font-size: 12px; }
+
+  /* Pagination */
+  .pagination { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 18px 0 6px; }
+  .pagination button { min-width: 34px; padding: 7px 10px; font-size: 13px; border: 1px solid #d1d5db;
+                       background: #fff; border-radius: 5px; cursor: pointer; }
+  .pagination button:hover:not(:disabled) { background: #e0e7ff; }
+  .pagination button.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; font-weight: bold; }
+  .pagination button:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(15,23,42,.55);
+                   display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .modal-overlay[hidden] { display: none; }
+  .modal { background: #fff; width: 100%; max-width: 460px; border-radius: 8px; overflow: hidden;
+           box-shadow: 0 10px 30px rgba(0,0,0,.3); }
+  .modal h2 { margin: 0; background: #1d4ed8; color: #fff; font-size: 15px; padding: 14px 18px; }
+  .modal form { padding: 18px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; font-weight: bold; color: #374151; margin-bottom: 4px; }
+  .field input { width: 100%; padding: 9px 10px; font-size: 13px; border: 1px solid #d1d5db; border-radius: 5px; }
+  .field input:focus { outline: 2px solid #93c5fd; border-color: #93c5fd; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .btn-cancel { background: #e5e7eb; color: #374151; }
+  .btn-cancel:hover { background: #d1d5db; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>DATA USERS DARI JSON API</h1>
+  <p>PHP + MySQL (XAMPP) &mdash; sumber data: <span id="api-url"></span></p>
+</header>
+
+<main>
+  <div class="toolbar">
+    <button id="btn-add" class="btn btn-primary" type="button">TAMBAH USER</button>
+    <button id="btn-dummy" class="btn btn-muted" type="button">TAMBAH DATA DUMMY (uji pagination)</button>
+    <span class="info" id="info-total"></span>
+  </div>
+
+  <p id="message" class="message loading" role="status">Memuat data...</p>
+
+  <table id="user-table">
+    <thead>
+      <tr>
+        <th style="width:60px">NO / ID</th>
+        <th style="width:180px">NAMA</th>
+        <th style="width:210px">EMAIL</th>
+        <th>ALAMAT (street, suite, city, zipcode)</th>
+        <th style="width:150px">ACTION</th>
+      </tr>
+    </thead>
+    <tbody id="user-tbody">
+      <tr><td colspan="5">Memuat data...</td></tr>
+    </tbody>
+  </table>
+
+  <nav id="pagination" class="pagination" hidden aria-label="Navigasi halaman"></nav>
+</main>
+
+<!-- Modal tambah / edit -->
+<div id="modal" class="modal-overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h2 id="modal-title">TAMBAH USER</h2>
+    <form id="user-form" novalidate>
+      <div class="field">
+        <label for="f-name">NAMA</label>
+        <input id="f-name" name="name" type="text" required>
+      </div>
+      <div class="field">
+        <label for="f-username">USERNAME</label>
+        <input id="f-username" name="username" type="text" required>
+      </div>
+      <div class="field">
+        <label for="f-email">EMAIL</label>
+        <input id="f-email" name="email" type="email" required>
+      </div>
+      <div class="field">
+        <label for="f-street">STREET</label>
+        <input id="f-street" name="street" type="text">
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="f-suite">SUITE</label>
+          <input id="f-suite" name="suite" type="text">
+        </div>
+        <div class="field">
+          <label for="f-zipcode">ZIPCODE</label>
+          <input id="f-zipcode" name="zipcode" type="text">
+        </div>
+      </div>
+      <div class="field">
+        <label for="f-city">CITY</label>
+        <input id="f-city" name="city" type="text">
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btn-cancel" class="btn btn-cancel">BATAL</button>
+        <button type="submit" id="btn-save" class="btn btn-primary">SIMPAN</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ==== KONFIGURASI URL API ====
+  // File ini dibuka dari http://localhost/tugas_api/index.html
+  // -> API ada di http://localhost/tugas_api/api/...
+  // Jika file dipindah langsung ke folder htdocs, ganti menjadi:
+  //   var API_BASE = 'http://localhost/api';
+  var API_BASE = 'http://localhost/tugas_api/api';
+
+  var PER_PAGE = 15;
+
+  var users       = [];
+  var currentPage = 1;
+  var editingId   = null;   // null = mode tambah, angka = mode ubah
+
+  var el = {
+    message   : document.getElementById('message'),
+    tbody     : document.getElementById('user-tbody'),
+    table     : document.getElementById('user-table'),
+    pagination: document.getElementById('pagination'),
+    infoTotal : document.getElementById('info-total'),
+    modal     : document.getElementById('modal'),
+    modalTitle: document.getElementById('modal-title'),
+    form      : document.getElementById('user-form'),
+    btnAdd    : document.getElementById('btn-add'),
+    btnDummy  : document.getElementById('btn-dummy'),
+    btnCancel : document.getElementById('btn-cancel')
+  };
+
+  document.getElementById('api-url').textContent = API_BASE + '/data_json.php';
+
+  // ---------- util ----------
+  function showMessage(text, type) {
+    el.message.textContent = text;
+    el.message.className = 'message ' + (type || 'loading');
+    el.message.hidden = !text;
+  }
+
+  function addressToString(address) {
+    if (!address || typeof address !== 'object') return '';
+    var parts = [];
+    ['street', 'suite', 'city', 'zipcode'].forEach(function (key) {
+      var v = address[key];
+      if (v !== undefined && v !== null && String(v).trim() !== '') parts.push(String(v).trim());
+    });
+    return parts.join(', ');
+  }
+
+  async function request(url, options) {
+    var res;
+    try {
+      res = await fetch(url, options);
+    } catch (e) {
+      throw new Error('Gagal terhubung ke server. Pastikan Apache berjalan.');
+    }
+    var data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok) {
+      throw new Error((data && data.message) || ('Permintaan gagal (HTTP ' + res.status + ').'));
+    }
+    return data;
+  }
+
+  // ---------- muat data ----------
+  async function loadUsers(page) {
+    page = page || 1;
+    showMessage('Memuat data...', 'loading');
+
+    try {
+      var data = await request(API_BASE + '/data_json.php');
+      if (!Array.isArray(data)) throw new Error('Format data dari API tidak valid.');
+      users = data;
+    } catch (err) {
+      users = [];
+      renderTable();
+      renderPagination();
+      el.infoTotal.textContent = '';
+      showMessage('Gagal memuat data: ' + err.message, 'error');
+      return;
+    }
+
+    var totalPages = Math.max(1, Math.ceil(users.length / PER_PAGE));
+    if (page > totalPages) page = totalPages;
+    currentPage = page;
+
+    renderTable();
+    renderPagination();
+    el.infoTotal.textContent = 'Total data: ' + users.length;
+    showMessage('Berhasil memuat ' + users.length + ' data.', 'success');
+    window.setTimeout(function () { el.message.hidden = true; }, 1500);
+  }
+
+  // ---------- render tabel (semua lewat textContent) ----------
+  function renderTable() {
+    var tbody = el.tbody;
+    tbody.textContent = '';
+
+    var start = (currentPage - 1) * PER_PAGE;
+    var slice = users.slice(start, start + PER_PAGE);
+
+    if (slice.length === 0) {
+      var emptyRow = document.createElement('tr');
+      var emptyCell = document.createElement('td');
+      emptyCell.colSpan = 5;
+      emptyCell.textContent = 'Belum ada data user.';
+      emptyRow.appendChild(emptyCell);
+      tbody.appendChild(emptyRow);
+      return;
+    }
+
+    slice.forEach(function (user) {
+      var tr = document.createElement('tr');
+
+      // NO / ID
+      var tdNo = document.createElement('td');
+      tdNo.textContent = String(user.id);
+
+      // NAMA
+      var tdName = document.createElement('td');
+      tdName.textContent = user.name || '';
+
+      // EMAIL
+      var tdEmail = document.createElement('td');
+      tdEmail.textContent = user.email || '';
+
+      // ALAMAT
+      var tdAddress = document.createElement('td');
+      tdAddress.className = 'address';
+      tdAddress.textContent = addressToString(user.address);
+
+      // ACTION
+      var tdAction = document.createElement('td');
+      tdAction.className = 'actions';
+
+      var btnEdit = document.createElement('button');
+      btnEdit.type = 'button';
+      btnEdit.className = 'btn btn-edit';
+      btnEdit.textContent = 'EDIT';
+      btnEdit.addEventListener('click', function () { openModal(user); });
+
+      var btnDelete = document.createElement('button');
+      btnDelete.type = 'button';
+      btnDelete.className = 'btn btn-delete';
+      btnDelete.textContent = 'DELETE';
+      btnDelete.addEventListener('click', function () { deleteUser(user); });
+
+      tdAction.appendChild(btnEdit);
+      tdAction.appendChild(btnDelete);
+
+      tr.appendChild(tdNo);
+      tr.appendChild(tdName);
+      tr.appendChild(tdEmail);
+      tr.appendChild(tdAddress);
+      tr.appendChild(tdAction);
+      tbody.appendChild(tr);
+    });
+  }
+
+  // ---------- pagination ----------
+  function renderPagination() {
+    var nav = el.pagination;
+    nav.textContent = '';
+    nav.hidden = true;
+
+    var total = users.length;
+    if (total <= PER_PAGE) return;          // hanya tampil jika data > 15
+
+    var totalPages = Math.ceil(total / PER_PAGE);
+    if (totalPages <= 1) return;
+
+    nav.hidden = false;
+
+    function addBtn(label, targetPage, opts) {
+      opts = opts || {};
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      if (opts.active) b.className = 'active';
+      b.disabled = !!opts.disabled;
+      if (!opts.disabled) {
+        b.addEventListener('click', function () {
+          if (targetPage !== currentPage) {
+            loadUsers(targetPage);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        });
+      }
+      nav.appendChild(b);
+    }
+
+    addBtn('Prev', currentPage - 1, { disabled: currentPage <= 1 });
+    for (var i = 1; i <= totalPages; i++) {
+      addBtn(String(i), i, { active: i === currentPage });
+    }
+    addBtn('Next', currentPage + 1, { disabled: currentPage >= totalPages });
+  }
+
+  // ---------- modal ----------
+  function openModal(user) {
+    editingId = user ? user.id : null;
+    el.modalTitle.textContent = user ? 'EDIT USER' : 'TAMBAH USER';
+
+    var address = (user && user.address) || {};
+    el.form.elements['name'].value     = user ? (user.name || '') : '';
+    el.form.elements['username'].value = user ? (user.username || '') : '';
+    el.form.elements['email'].value    = user ? (user.email || '') : '';
+    el.form.elements['street'].value   = address.street || '';
+    el.form.elements['suite'].value    = address.suite || '';
+    el.form.elements['city'].value     = address.city || '';
+    el.form.elements['zipcode'].value  = address.zipcode || '';
+
+    el.modal.hidden = false;
+    el.form.elements['name'].focus();
+  }
+
+  function closeModal() {
+    el.modal.hidden = true;
+    editingId = null;
+    el.form.reset();
+  }
+
+  el.form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+
+    var payload = {
+      name    : el.form.elements['name'].value.trim(),
+      username: el.form.elements['username'].value.trim(),
+      email   : el.form.elements['email'].value.trim(),
+      address : {
+        street  : el.form.elements['street'].value.trim(),
+        suite   : el.form.elements['suite'].value.trim(),
+        city    : el.form.elements['city'].value.trim(),
+        zipcode : el.form.elements['zipcode'].value.trim()
+      }
+    };
+
+    if (!payload.name || !payload.username || !payload.email) {
+      showMessage('Nama, username, dan email wajib diisi.', 'error');
+      return;
+    }
+
+    var isEdit = editingId !== null;
+    var url = isEdit
+      ? API_BASE + '/crud.php?id=' + encodeURIComponent(editingId)
+      : API_BASE + '/crud.php';
+    var options = {
+      method: isEdit ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    };
+
+    try {
+      var res = await request(url, options);
+      showMessage(res.message || 'Data tersimpan.', 'success');
+      closeModal();
+      if (isEdit) {
+        await loadUsers(currentPage);
+      } else {
+        var lastPage = Math.max(1, Math.ceil((users.length + 1) / PER_PAGE));
+        await loadUsers(lastPage);
+      }
+    } catch (err) {
+      showMessage('Gagal menyimpan: ' + err.message, 'error');
+    }
+  });
+
+  // ---------- hapus ----------
+  async function deleteUser(user) {
+    if (!window.confirm('Hapus user "' + user.name + '" (id ' + user.id + ')?')) return;
+
+    try {
+      var res = await request(
+        API_BASE + '/crud.php?id=' + encodeURIComponent(user.id),
+        { method: 'DELETE', headers: { 'Content-Type': 'application/json' } }
+      );
+      showMessage(res.message || 'Data dihapus.', 'success');
+      await loadUsers(currentPage);
+    } catch (err) {
+      showMessage('Gagal menghapus: ' + err.message, 'error');
+    }
+  }
+
+  // ---------- data dummy ----------
+  el.btnDummy.addEventListener('click', async function () {
+    try {
+      var res = await request(API_BASE + '/dummy.php?count=10', { method: 'GET' });
+      showMessage(res.message || 'Data dummy ditambahkan.', 'success');
+      await loadUsers(1);
+    } catch (err) {
+      showMessage('Gagal menambah data dummy: ' + err.message, 'error');
+    }
+  });
+
+  // ---------- event lain ----------
+  el.btnAdd.addEventListener('click', function () { openModal(null); });
+  el.btnCancel.addEventListener('click', closeModal);
+  el.modal.addEventListener('click', function (e) { if (e.target === el.modal) closeModal(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !el.modal.hidden) closeModal();
+  });
+
+  // ---------- mulai ----------
+  loadUsers(1);
+})();
+</script>
+</body>
+</html>
